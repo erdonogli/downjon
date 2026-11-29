@@ -10,7 +10,7 @@ from telegram import InputMediaPhoto, InputMediaVideo
 from telegram.error import BadRequest
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, MessageHandler, filters
 
-from admin import register_admin
+from admin import is_admin, register_admin
 from downloads import (
     AUDIO_EXTENSIONS, MAX_BYTES, DownloadError, download_telegram, download_web,
     extract_audio, media_files, parse_link,
@@ -134,9 +134,7 @@ async def download_message(update, context, *, audio=False, explicit=False):
                 if platform == "telegram":
                     await download_telegram(settings.get("story_client"), link, folder)
                 else:
-                    cookies = None
-                    if private and update.effective_user and update.effective_user.id in settings["allowed_users"]:
-                        cookies = settings["cookies"].get(platform)
+                    cookies = settings["cookies"].get(platform) if is_admin(update, context) else None
                     await download_web(platform, link, folder, cookies)
                 files = media_files(folder)
                 if not files:
@@ -164,15 +162,14 @@ def main():
     token = os.getenv("BOT_TOKEN")
     if not token:
         raise SystemExit("Set BOT_TOKEN in .env before starting Downjon.")
-    allowed_users = read_user_ids("ALLOWED_USER_IDS")
     admins = read_user_ids("ADMIN_USER_IDS")
     cookies = {
         platform: Path(value).resolve()
         for platform in ("instagram", "tiktok")
         if (value := os.getenv(f"{platform.upper()}_COOKIES"))
     }
-    if cookies and not allowed_users:
-        raise SystemExit("Set ALLOWED_USER_IDS before configuring platform cookies.")
+    if cookies and not admins:
+        raise SystemExit("Set ADMIN_USER_IDS before configuring platform cookies.")
     if any(not path.is_file() for path in cookies.values()):
         raise SystemExit("Check the cookie file paths in .env.")
 
@@ -207,7 +204,7 @@ def main():
         Application.builder().token(token).concurrent_updates(3)
         .post_init(startup).post_shutdown(shutdown).build()
     )
-    application.bot_data.update(allowed_users=allowed_users, cookies=cookies)
+    application.bot_data["cookies"] = cookies
     register_admin(application, admins)
     private = filters.ChatType.PRIVATE
     groups = filters.ChatType.GROUPS

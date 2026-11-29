@@ -28,7 +28,7 @@ Users can send publicly accessible Instagram, TikTok, and YouTube links without 
    notepad .env
    ```
 
-3. Save the bot token as `BOT_TOKEN` in `.env`. Everyone can request public downloads. If you configure platform cookies, use `ALLOWED_USER_IDS` to specify which numeric Telegram user IDs can use those cookies in private chats.
+3. Save the bot token as `BOT_TOKEN` in `.env`. Everyone can request public downloads.
 4. Run `.\.venv\Scripts\python.exe bot.py` and keep the process running. Open your bot in Telegram, send `/start`, then paste a link.
 
 For YouTube, have [Deno](https://docs.deno.com/runtime/getting_started/installation/) or Node.js 22+ on PATH so yt-dlp can run YouTube’s JavaScript challenges. Install [FFmpeg](https://ffmpeg.org/download.html) on PATH to let yt-dlp merge higher-quality video and audio streams. [yt-dlp setup guide](https://github.com/yt-dlp/yt-dlp#dependencies)
@@ -53,7 +53,7 @@ connections. [PythonAnywhere proxy documentation](https://help.pythonanywhere.co
 
 ## Enable Stories
 
-- **Instagram and TikTok** may require a signed-in session. Point `INSTAGRAM_COOKIES` or `TIKTOK_COOKIES` to an exported Netscape-format cookie file for that platform. Set `ALLOWED_USER_IDS` to users you trust with media your account can see. For TikTok's active stories, you can also send `https://www.tiktok.com/@username/stories`. [gallery-dl documentation](https://github.com/mikf/gallery-dl)
+- **Instagram and TikTok** may require a signed-in session. Point `INSTAGRAM_COOKIES` or `TIKTOK_COOKIES` to an exported Netscape-format cookie file for that platform. Only users in `ADMIN_USER_IDS` can use these sessions in private chats. For TikTok's active stories, you can also send `https://www.tiktok.com/@username/stories`. [gallery-dl documentation](https://github.com/mikf/gallery-dl)
 - **Telegram** requires a user session for story retrieval. Get an API ID and hash from [my.telegram.org](https://my.telegram.org), add them to `.env` as `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`, and run `.\.venv\Scripts\python.exe login_stories.py` locally. Sign in when prompted, copy the printed `TELEGRAM_SESSION` line into `.env`, and restart Downjon. Keep the session string, bot token and cookie files private. [Telegram story API](https://core.telegram.org/method/stories.getStoriesByID)
 
 Downjon processes up to 20 files per link. The hosted Telegram Bot API allows up to 50 MB per upload. An expired story, a platform sign-in requirement, or a change to a platform’s site can prevent a download. Download media you own or have permission to save. [Telegram Bot API limits](https://core.telegram.org/bots/faq#handling-media)
@@ -71,4 +71,4 @@ Downjon keeps its recipient list in `downjon.sqlite3`. Users join the list by me
 
 Any group member can send `/download@downjonrobot <link>` or `/audio@downjonrobot <link>` after the bot is added and allowed to send media. To let members paste plain links, disable Group Privacy in [@BotFather](https://t.me/BotFather) with `/setprivacy`, then remove and re-add the bot to existing groups. [Telegram privacy mode](https://core.telegram.org/bots/features#privacy-mode)
 
-Group downloads use publicly accessible media. The configured Instagram and TikTok session cookies are used only in approved private chats.
+Group downloads use publicly accessible media. Downjon uses configured Instagram and TikTok session cookies only for admins in private chats.

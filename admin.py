@@ -81,6 +81,7 @@ async def record_chat(update, context):
 def is_admin(update, context):
     return (
         update.effective_chat and update.effective_chat.type == "private"
+        and update.effective_user
         and update.effective_user.id in context.bot_data["admins"]
     )
 
