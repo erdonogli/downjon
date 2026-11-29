@@ -35,7 +35,11 @@ async def start_command(update, context):
 
 
 async def audio_command(update, context):
-    await download_message(update, context, audio=True)
+    await download_message(update, context, audio=True, explicit=True)
+
+
+async def download_command(update, context):
+    await download_message(update, context, explicit=True)
 
 
 async def send_file(message, path):
@@ -100,19 +104,25 @@ async def send_files(message, files):
     await flush()
 
 
-async def download_message(update, context, *, audio=False):
+async def download_message(update, context, *, audio=False, explicit=False):
     message = update.effective_message
     settings = context.bot_data
-    copy = dialog(update, context)
-    if settings["allowed_users"] and update.effective_user.id not in settings["allowed_users"]:
-        await message.reply_text(copy["restricted"])
+    private = update.effective_chat.type == "private"
+    if not private and update.effective_user and update.effective_user.is_bot:
+        return
+    if private and settings["allowed_users"] and update.effective_user.id not in settings["allowed_users"]:
+        await message.reply_text(dialog(update, context)["restricted"])
         return
 
-    links = [match.rstrip(".,!?)];") for match in LINK_PATTERN.findall(message.text)]
+    links = [match.rstrip(".,!?)];") for match in LINK_PATTERN.findall(message.text or message.caption or "")]
     links.extend(
-        entity.url for entity in message.entities if entity.type == "text_link" and entity.url
+        entity.url for entity in (*message.entities, *message.caption_entities)
+        if entity.type == "text_link" and entity.url
     )
     supported = list(dict.fromkeys(parsed for link in links if (parsed := parse_link(link))))
+    if not supported and not private and not explicit:
+        return
+    copy = dialog(update, context)
     if len(supported) != 1:
         await message.reply_text(copy["one_link" if supported else "help"])
         return
@@ -125,7 +135,8 @@ async def download_message(update, context, *, audio=False):
                 if platform == "telegram":
                     await download_telegram(settings.get("story_client"), link, folder)
                 else:
-                    await download_web(platform, link, folder, settings["cookies"].get(platform))
+                    cookies = settings["cookies"].get(platform) if private else None
+                    await download_web(platform, link, folder, cookies)
                 files = media_files(folder)
                 if not files:
                     raise DownloadError("no_media")
@@ -198,12 +209,17 @@ def main():
     application.bot_data.update(allowed_users=allowed_users, cookies=cookies)
     register_admin(application, admins)
     private = filters.ChatType.PRIVATE
+    groups = filters.ChatType.GROUPS
     application.add_handler(CommandHandler("start", start_command, filters=private))
     application.add_handler(CommandHandler("help", help_command, filters=private))
     application.add_handler(CommandHandler("language", language_command, filters=private))
     application.add_handler(CallbackQueryHandler(change_language, pattern=r"^lang:(?:uz|ru|en)$"))
-    application.add_handler(CommandHandler("audio", audio_command, filters=private))
-    application.add_handler(MessageHandler(private & filters.TEXT & ~filters.COMMAND, download_message))
+    application.add_handler(CommandHandler("audio", audio_command, filters=private | groups))
+    application.add_handler(CommandHandler("download", download_command, filters=private | groups))
+    application.add_handler(MessageHandler(
+        ((private & filters.TEXT) | (groups & (filters.TEXT | filters.CAPTION))) & ~filters.COMMAND,
+        download_message,
+    ))
     application.run_polling(allowed_updates=["message", "my_chat_member", "callback_query"])
 
 

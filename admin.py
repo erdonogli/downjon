@@ -5,7 +5,7 @@ from pathlib import Path
 from secrets import token_hex
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.error import ChatMigrated, Forbidden, RetryAfter, TelegramError
+from telegram.error import BadRequest, ChatMigrated, Forbidden, RetryAfter, TelegramError
 from telegram.ext import (
     ApplicationHandlerStop, CallbackQueryHandler, ChatMemberHandler, CommandHandler,
     MessageHandler, filters,
@@ -13,6 +13,13 @@ from telegram.ext import (
 
 
 AUDIENCES = {"users": "private", "groups": "group", "everyone": None}
+ADMIN_MENU = InlineKeyboardMarkup([
+    [InlineKeyboardButton("Stats", callback_data="dj-menu:stats")],
+    [
+        InlineKeyboardButton("Send message", callback_data="dj-menu:message"),
+        InlineKeyboardButton("Send ad", callback_data="dj-menu:ad"),
+    ],
+])
 
 
 class Audience:
@@ -42,6 +49,10 @@ class Audience:
             return [row[0] for row in db.execute(
                 "SELECT id FROM chats WHERE ? IS NULL OR kind = ? ORDER BY id", (kind, kind)
             )]
+
+    def counts(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            return dict(db.execute("SELECT kind, COUNT(*) FROM chats GROUP BY kind"))
 
 
 async def record_chat(update, context):
@@ -80,7 +91,7 @@ def panel_buttons(draft_id):
             InlineKeyboardButton("Users", callback_data=f"dj:{draft_id}:users"),
             InlineKeyboardButton("Groups", callback_data=f"dj:{draft_id}:groups"),
         ],
-        [InlineKeyboardButton("Users and groups", callback_data=f"dj:{draft_id}:everyone")],
+        [InlineKeyboardButton("All (users and groups)", callback_data=f"dj:{draft_id}:everyone")],
         [InlineKeyboardButton("Cancel", callback_data=f"dj:{draft_id}:cancel")],
     ])
 
@@ -88,9 +99,36 @@ def panel_buttons(draft_id):
 async def open_panel(update, context):
     if not is_admin(update, context):
         return
-    context.user_data["broadcast"] = {"id": token_hex(8)}
-    await update.effective_message.reply_text(
-        "Downjon admin panel\nSend a text message, photo or video with an optional caption."
+    context.user_data.pop("broadcast", None)
+    await update.effective_message.reply_text("Downjon admin panel", reply_markup=ADMIN_MENU)
+
+
+async def admin_menu_action(update, context):
+    query = update.callback_query
+    if not is_admin(update, context):
+        await query.answer()
+        return
+    action = query.data.split(":", 1)[1]
+    await query.answer()
+    if action == "stats":
+        counts = context.bot_data["audience"].counts()
+        try:
+            await query.edit_message_text(
+                f"Downjon stats\nUsers: {counts.get('private', 0)}\nGroups: {counts.get('group', 0)}",
+                reply_markup=ADMIN_MENU,
+            )
+        except BadRequest as error:
+            if "message is not modified" not in str(error).lower():
+                raise
+        return
+    draft_id = token_hex(8)
+    context.user_data["broadcast"] = {"id": draft_id, "kind": action}
+    keyboard = InlineKeyboardMarkup([[
+        InlineKeyboardButton("Cancel", callback_data=f"dj:{draft_id}:cancel"),
+    ]])
+    await query.edit_message_text(
+        f"Send your {action} as text, a photo, or a video with an optional caption.",
+        reply_markup=keyboard,
     )
 
 
@@ -106,7 +144,9 @@ async def capture_post(update, context):
         raise ApplicationHandlerStop
     draft["id"] = token_hex(8)
     draft["message_id"] = message.message_id
-    await message.reply_text("Who should receive this post?", reply_markup=panel_buttons(draft["id"]))
+    await message.reply_text(
+        f"Who should receive this {draft['kind']}?", reply_markup=panel_buttons(draft["id"])
+    )
     raise ApplicationHandlerStop
 
 
@@ -123,8 +163,8 @@ async def broadcast_action(update, context):
     if action == "cancel":
         context.user_data.pop("broadcast")
         await query.answer()
-        await query.edit_message_text("Broadcast cancelled.")
-    elif action in AUDIENCES:
+        await query.edit_message_text("Broadcast cancelled.", reply_markup=ADMIN_MENU)
+    elif action in AUDIENCES and "message_id" in draft:
         draft["target"] = action
         draft["id"] = token_hex(8)
         draft["recipients"] = context.bot_data["audience"].ids(AUDIENCES[action])
@@ -135,12 +175,12 @@ async def broadcast_action(update, context):
         ]])
         await query.answer()
         await query.edit_message_text(
-            f"Send this post to {count} chat(s)?", reply_markup=keyboard
+            f"Send this {draft['kind']} to {count} chat(s)?", reply_markup=keyboard
         )
     elif action == "send" and "target" in draft:
         context.user_data.pop("broadcast")
         await query.answer()
-        await query.edit_message_text("Broadcast queued.")
+        await query.edit_message_text("Broadcast queued.", reply_markup=ADMIN_MENU)
         context.application.create_task(
             deliver(context.bot, context.bot_data, update.effective_chat.id, draft)
         )
@@ -198,6 +238,9 @@ def register_admin(application, admins):
     application.add_handler(MessageHandler(filters.ALL, record_chat), group=-2)
     private = filters.ChatType.PRIVATE
     application.add_handler(CommandHandler("admkai123", open_panel, filters=private), group=-1)
+    application.add_handler(CallbackQueryHandler(
+        admin_menu_action, pattern=r"^dj-menu:(?:stats|message|ad)$"
+    ), group=-1)
     application.add_handler(CallbackQueryHandler(
         broadcast_action, pattern=r"^dj:[0-9a-f]{16}:(?:users|groups|everyone|send|cancel)$"
     ), group=-1)

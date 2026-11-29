@@ -97,6 +97,8 @@ DIALOGS = {"en": EN, "uz": UZ, "ru": RU}
 
 def dialog(update, context):
     user = update.effective_user
+    if user is None:
+        return EN
     saved = context.bot_data["audience"].language(user.id)
     fallback = (user.language_code or "en").lower().split("-")[0]
     return DIALOGS.get(saved or fallback, EN)

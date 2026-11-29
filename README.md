@@ -60,6 +60,13 @@ Downjon processes up to 20 files per link. The hosted Telegram Bot API allows up
 
 1. Set `ADMIN_USER_IDS` in `.env` to the numeric Telegram IDs of your admins, separated by commas, and restart Downjon.
 2. In a private chat with Downjon, send `/admkai123`. The command is hidden from the public welcome and help messages.
-3. Send a text message, photo, or video with an optional caption. Choose **Users**, **Groups**, or **Users and groups**, review the recipient count, and tap **Send now**. Downjon reports the delivery totals when the broadcast finishes.
+3. Tap **Stats** to see the number of registered private users and groups. Or choose **Send message** or **Send ad**, then send text, a photo, or a video with an optional caption.
+4. Choose **Users**, **Groups**, or **All (users and groups)**, review the recipient count, and tap **Send now**. Downjon reports the delivery totals when the broadcast finishes.
 
 Downjon keeps its recipient list in `downjon.sqlite3`. Users join the list by messaging the bot. Groups join when the bot receives a membership update or a group message. For a group that already had Downjon before this update, send `/start@downjonrobot` in that group so the bot sees it.
+
+## Downloads in Telegram groups
+
+Any group member can send `/download@downjonrobot <link>` or `/audio@downjonrobot <link>` after the bot is added and allowed to send media. To let members paste plain links, disable Group Privacy in [@BotFather](https://t.me/BotFather) with `/setprivacy`, then remove and re-add the bot to existing groups. [Telegram privacy mode](https://core.telegram.org/bots/features#privacy-mode)
+
+Group downloads use publicly accessible media. The configured Instagram and TikTok session cookies are used only in approved private chats.
