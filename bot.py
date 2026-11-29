@@ -20,7 +20,10 @@ from languages import LANGUAGE_MENU, PLATFORMS, change_language, dialog, languag
 
 CAPTION = "<i>@downjonrobot .</i>"
 TELEGRAM_PHOTOS = {".jpg", ".jpeg", ".png"}
-LINK_PATTERN = re.compile(r"https://[^\s<>]+", re.IGNORECASE)
+LINK_PATTERN = re.compile(
+    r"https://[^\s<>]+|(?<![\w.@:/-])(?:(?:www\.|m\.)?youtube\.com|youtu\.be)/[^\s<>]+",
+    re.IGNORECASE,
+)
 logger = logging.getLogger(__name__)
 
 

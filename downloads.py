@@ -12,6 +12,7 @@ MAX_FILES = 20
 PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".avif"}
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm", ".mkv"}
 AUDIO_EXTENSIONS = {".mp3"}
+YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"}
 
 
 class DownloadError(Exception):
@@ -20,6 +21,9 @@ class DownloadError(Exception):
 
 def parse_link(link):
     """Validate supported content URLs and rebuild them without tracking parameters."""
+    first_segment, separator, _ = link.partition("/")
+    if separator and first_segment.lower() in YOUTUBE_HOSTS:
+        link = f"https://{link}"
     try:
         parsed = urlsplit(link)
     except ValueError:
@@ -40,13 +44,13 @@ def parse_link(link):
     elif host in {"vm.tiktok.com", "vt.tiktok.com"}:
         if re.fullmatch(r"/[a-zA-Z0-9]+", path):
             return "tiktok", f"https://{host}{path}/"
-    elif host in {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"}:
+    elif host in YOUTUBE_HOSTS:
         video_id = ""
         if host == "youtu.be":
             video_id = path.removeprefix("/")
         elif path == "/watch":
             video_id = parse_qs(parsed.query).get("v", [""])[0]
-        elif re.fullmatch(r"/(?:shorts|live)/[a-zA-Z0-9_-]{11}", path):
+        elif re.fullmatch(r"/(?:shorts|live|embed)/[a-zA-Z0-9_-]{11}", path):
             video_id = path.split("/")[-1]
         if re.fullmatch(r"[a-zA-Z0-9_-]{11}", video_id):
             return "youtube", f"https://www.youtube.com/watch?v={video_id}"
