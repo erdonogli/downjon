@@ -9,6 +9,10 @@ LANGUAGE_MENU = InlineKeyboardMarkup([[
 PLATFORMS = "\n• YouTube\n• Instagram\n• TikTok\n• Pinterest\n\n<i>@downjonrobot</i>"
 
 EN = {
+    "join_required": "Join the required channels below, then tap “I joined”.",
+    "joined_button": "I joined",
+    "join_success": "Membership confirmed. Send your media link to download it.",
+    "join_error": "Downjon couldn’t verify channel membership right now. Please try again later.",
     "welcome": "<b>Hi! This is a bot for downloading videos/photos/audio from popular social networks.</b>\n\n"
                "<b>How to use it:</b>\n1. Open one of the social networks.\n"
                "2. Choose an interesting video/photo.\n3. Click the \"Copy link\" button.\n"
@@ -37,6 +41,10 @@ EN = {
 }
 
 UZ = {
+    "join_required": "Quyidagi majburiy kanallarga a’zo bo‘ling, so‘ng «A’zo bo‘ldim» tugmasini bosing.",
+    "joined_button": "A’zo bo‘ldim",
+    "join_success": "A’zolik tasdiqlandi. Yuklab olish uchun media havolasini yuboring.",
+    "join_error": "Hozir kanalga a’zolikni tekshirib bo‘lmadi. Keyinroq qayta urinib ko‘ring.",
     "welcome": "<b>Salom! Bu bot mashhur ijtimoiy tarmoqlardan video, rasm va audio yuklab beradi.</b>\n\n"
                "<b>Qanday foydalaniladi?</b>\n1. Ijtimoiy tarmoqni oching.\n"
                "2. Kerakli video yoki rasmni tanlang.\n3. «Havolani nusxalash» tugmasini bosing.\n"
@@ -64,6 +72,10 @@ UZ = {
 }
 
 RU = {
+    "join_required": "Подпишитесь на указанные каналы, затем нажмите «Я подписался».",
+    "joined_button": "Я подписался",
+    "join_success": "Подписка подтверждена. Пришлите ссылку на медиа для скачивания.",
+    "join_error": "Сейчас не удалось проверить подписку на каналы. Попробуйте позже.",
     "welcome": "<b>Привет! Этот бот скачивает видео, фото и аудио из популярных соцсетей.</b>\n\n"
                "<b>Как пользоваться?</b>\n1. Откройте одну из соцсетей.\n"
                "2. Выберите нужное видео или фото.\n3. Нажмите «Скопировать ссылку».\n"

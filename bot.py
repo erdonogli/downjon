@@ -11,6 +11,7 @@ from telegram.error import BadRequest
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, MessageHandler, filters
 
 from admin import is_admin, register_admin
+from channels import confirm_membership, require_membership
 from downloads import (
     AUDIO_EXTENSIONS, MAX_BYTES, DownloadError, download_telegram, download_web,
     extract_audio, media_files, parse_link,
@@ -32,8 +33,11 @@ async def help_command(update, context):
 
 
 async def start_command(update, context):
+    copy = dialog(update, context)
+    if not await require_membership(update, context, copy):
+        return
     await update.effective_message.reply_text(
-        dialog(update, context)["welcome"] + PLATFORMS, parse_mode="HTML", reply_markup=LANGUAGE_MENU
+        copy["welcome"] + PLATFORMS, parse_mode="HTML", reply_markup=LANGUAGE_MENU
     )
 
 
@@ -125,6 +129,8 @@ async def download_message(update, context, *, audio=False, explicit=False):
     if len(supported) != 1:
         await message.reply_text(copy["one_link" if supported else "help"])
         return
+    if not await require_membership(update, context, copy):
+        return
     platform, link = supported[0]
     await message.reply_text(copy["downloading"])
     try:
@@ -212,6 +218,7 @@ def main():
     application.add_handler(CommandHandler("help", help_command, filters=private))
     application.add_handler(CommandHandler("language", language_command, filters=private))
     application.add_handler(CallbackQueryHandler(change_language, pattern=r"^lang:(?:uz|ru|en)$"))
+    application.add_handler(CallbackQueryHandler(confirm_membership, pattern=r"^required:check$"))
     application.add_handler(CommandHandler("audio", audio_command, filters=private | groups))
     application.add_handler(CommandHandler("download", download_command, filters=private | groups))
     application.add_handler(MessageHandler(

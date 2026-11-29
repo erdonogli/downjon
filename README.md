@@ -67,6 +67,12 @@ Downjon processes up to 20 files per link. The hosted Telegram Bot API allows up
 
 Downjon keeps its recipient list in `downjon.sqlite3`. Users join the list by messaging the bot. Groups join when the bot receives a membership update or a group message. For a group that already had Downjon before this update, send `/start@downjonrobot` in that group so the bot sees it.
 
+### Required channels
+
+In the private admin panel, tap **Required channels → Add channel**. Add Downjon as an admin in each channel first. Send the channel's public `@username` or link, forward one of its posts, or enter its numeric `-100…` ID. For a private channel, give Downjon permission to invite users so it can generate a join link.
+
+Users requesting downloads in private must join every configured channel. The **I joined** button checks their membership and asks them to resend the media link once confirmed. Downjon also rechecks membership on each private download request. Use **Remove** beside a channel to stop requiring it. With an empty list, private downloads are open. Group downloads are separate from this check.
+
 ## Downloads in Telegram groups
 
 Any group member can send `/download@downjonrobot <link>` or `/audio@downjonrobot <link>` after the bot is added and allowed to send media. To let members paste plain links, disable Group Privacy in [@BotFather](https://t.me/BotFather) with `/setprivacy`, then remove and re-add the bot to existing groups. [Telegram privacy mode](https://core.telegram.org/bots/features#privacy-mode)

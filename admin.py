@@ -11,10 +11,13 @@ from telegram.ext import (
     MessageHandler, filters,
 )
 
+from channels import add_channel, channel_menu
+
 
 AUDIENCES = {"users": "private", "groups": "group", "everyone": None}
 ADMIN_MENU = InlineKeyboardMarkup([
     [InlineKeyboardButton("Stats", callback_data="dj-menu:stats")],
+    [InlineKeyboardButton("Required channels", callback_data="dj-menu:channels")],
     [
         InlineKeyboardButton("Send message", callback_data="dj-menu:message"),
         InlineKeyboardButton("Send ad", callback_data="dj-menu:ad"),
@@ -28,6 +31,22 @@ class Audience:
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS chats (id INTEGER PRIMARY KEY, kind TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS languages (id INTEGER PRIMARY KEY, code TEXT NOT NULL)")
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS required_channels "
+                "(id INTEGER PRIMARY KEY, title TEXT NOT NULL, url TEXT NOT NULL)"
+            )
+
+    def channels(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            return db.execute("SELECT id, title, url FROM required_channels ORDER BY title, id").fetchall()
+
+    def save_channel(self, chat_id, title, url):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("INSERT OR REPLACE INTO required_channels VALUES (?, ?, ?)", (chat_id, title, url))
+
+    def remove_channel(self, chat_id):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("DELETE FROM required_channels WHERE id = ?", (chat_id,))
 
     def language(self, user_id, code=None):
         with closing(sqlite3.connect(self.path)) as db, db:
@@ -101,6 +120,7 @@ async def open_panel(update, context):
     if not is_admin(update, context):
         return
     context.user_data.pop("broadcast", None)
+    context.user_data.pop("adding_channel", None)
     await update.effective_message.reply_text("Downjon admin panel", reply_markup=ADMIN_MENU)
 
 
@@ -109,8 +129,36 @@ async def admin_menu_action(update, context):
     if not is_admin(update, context):
         await query.answer()
         return
-    action = query.data.split(":", 1)[1]
+    _, action, *arguments = query.data.split(":")
     await query.answer()
+    context.user_data.pop("adding_channel", None)
+    if action in {"channels", "channel-add", "channel-remove", "home"}:
+        context.user_data.pop("broadcast", None)
+        registry = context.bot_data["audience"]
+        if action == "home":
+            await query.edit_message_text("Downjon admin panel", reply_markup=ADMIN_MENU)
+        elif action == "channel-add":
+            context.user_data["adding_channel"] = True
+            await query.edit_message_text(
+                "Forward a channel post or send its @username, public link, or numeric -100… ID. "
+                "Downjon must be a channel admin. For a private channel, enable permission to invite users.",
+                reply_markup=InlineKeyboardMarkup([[
+                    InlineKeyboardButton("Cancel", callback_data="dj-menu:channels"),
+                ]]),
+            )
+        else:
+            if action == "channel-remove":
+                registry.remove_channel(int(arguments[0]))
+            required = registry.channels()
+            try:
+                await query.edit_message_text(
+                    "Required channels" if required else "No channels are required.",
+                    reply_markup=channel_menu(required),
+                )
+            except BadRequest as error:
+                if "message is not modified" not in str(error).lower():
+                    raise
+        return
     if action == "stats":
         counts = context.bot_data["audience"].counts()
         try:
@@ -136,6 +184,10 @@ async def admin_menu_action(update, context):
 async def capture_post(update, context):
     if not is_admin(update, context):
         return
+    if context.user_data.pop("adding_channel", False):
+        if not await add_channel(update.effective_message, context):
+            context.user_data.setdefault("adding_channel", True)
+        raise ApplicationHandlerStop
     draft = context.user_data.get("broadcast")
     if not draft:
         return
@@ -240,7 +292,8 @@ def register_admin(application, admins):
     private = filters.ChatType.PRIVATE
     application.add_handler(CommandHandler("admkai123", open_panel, filters=private), group=-1)
     application.add_handler(CallbackQueryHandler(
-        admin_menu_action, pattern=r"^dj-menu:(?:stats|message|ad)$"
+        admin_menu_action,
+        pattern=r"^dj-menu:(?:stats|message|ad|home|channels|channel-add|channel-remove:-100[0-9]+)$",
     ), group=-1)
     application.add_handler(CallbackQueryHandler(
         broadcast_action, pattern=r"^dj:[0-9a-f]{16}:(?:users|groups|everyone|send|cancel)$"
