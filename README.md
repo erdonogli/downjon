@@ -29,6 +29,22 @@ For YouTube, have [Deno](https://docs.deno.com/runtime/getting_started/installat
 
 With FFmpeg installed, send `/audio <link>` to extract an MP3 from a supported video.
 
+### YouTube on PythonAnywhere
+
+Run the following from the repository in a Bash console to update the extractor
+and check whether YouTube is reachable from the server.
+
+```bash
+.venv/bin/python -m pip install --upgrade 'yt-dlp[default]'
+command -v deno || node --version
+.venv/bin/python -m yt_dlp --js-runtimes node -F 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
+```
+
+Use the same JavaScript runtime PATH in the console and Always-on task. If yt-dlp
+reports a proxy error or a YouTube or media CDN request is blocked, check the
+hosting plan’s outbound access. PythonAnywhere free accounts restrict outbound
+connections. [PythonAnywhere proxy documentation](https://help.pythonanywhere.com/pages/403ForbiddenError/)
+
 ## Enable Stories
 
 - **Instagram and TikTok** may require a signed-in session. Point `INSTAGRAM_COOKIES` or `TIKTOK_COOKIES` to an exported Netscape-format cookie file for that platform. Set `ALLOWED_USER_IDS` to users you trust with media your account can see. For TikTok's active stories, you can also send `https://www.tiktok.com/@username/stories`. [gallery-dl documentation](https://github.com/mikf/gallery-dl)

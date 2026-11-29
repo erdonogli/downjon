@@ -3,6 +3,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from tempfile import TemporaryFile
 from urllib.parse import parse_qs, urlsplit
 
 
@@ -58,12 +59,12 @@ def parse_link(link):
     return None
 
 
-async def run_command(*args):
+async def run_command(*args, stderr=asyncio.subprocess.DEVNULL):
     process = await asyncio.create_subprocess_exec(
         *args,
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.DEVNULL,
-        stderr=asyncio.subprocess.DEVNULL,
+        stderr=stderr,
     )
     try:
         await asyncio.wait_for(process.wait(), timeout=85)
@@ -77,8 +78,60 @@ async def run_command(*args):
             await process.wait()
 
 
-async def run_extractor(module, args):
-    return await run_command(sys.executable, "-m", module, *args)
+async def run_extractor(module, args, *, stderr=asyncio.subprocess.DEVNULL):
+    return await run_command(sys.executable, "-m", module, *args, stderr=stderr)
+
+
+def youtube_error(diagnostics):
+    message = diagnostics.lower()
+    network_errors = (
+        "proxyerror", "proxy error", "tunnel connection", "403 forbidden",
+        "503 service unavailable", "connection refused",
+    )
+    if any(marker in message for marker in network_errors):
+        return "The bot server couldn’t reach YouTube or its media servers. Check the hosting network."
+    if "not a bot" in message or "too many requests" in message or "http error 429" in message:
+        return "YouTube is limiting downloads from the bot server. Try again later."
+    if "javascript runtime" in message or "challenge solving failed" in message:
+        return "YouTube extraction needs an up-to-date yt-dlp and a supported JavaScript runtime on the bot server."
+    if "sign in" in message or "private video" in message or "unavailable" in message:
+        return "YouTube reported that this video is unavailable or requires sign-in."
+    return "YouTube returned no downloadable video that fits Telegram’s 50 MB upload limit."
+
+
+async def download_youtube(link, folder):
+    node = shutil.which("node")
+    runtime_args = ["--js-runtimes", f"node:{node}"] if node else []
+    progressive = "b[ext=mp4]/b"
+    video_format = small_format = progressive
+    if shutil.which("ffmpeg"):
+        video_format = f"bv[ext=mp4][vcodec^=avc1]+ba[ext=m4a]/{progressive}"
+        small_format = f"{progressive}/bv[ext=mp4][vcodec^=avc1]+ba[ext=m4a]"
+    args = [
+        "--ignore-config", "--no-playlist", "--no-live-from-start",
+        "--match-filter", "!is_live", "--socket-timeout", "15",
+        "--retries", "1", "--fragment-retries", "1",
+        "--max-filesize", str(MAX_BYTES), "--windows-filenames",
+        "--merge-output-format", "mp4",
+        "--output", str(folder / "%(id)s.%(ext)s"), *runtime_args,
+    ]
+    for format_selector, order in ((video_format, "res:720"), (small_format, "+size,+res")):
+        with TemporaryFile() as diagnostics:
+            status = await run_extractor("yt_dlp", [
+                *args, "--format", format_selector, "--format-sort", order, "--", link,
+            ], stderr=diagnostics)
+            end = diagnostics.seek(0, 2)
+            diagnostics.seek(max(0, end - 8192))
+            output = diagnostics.read().decode("utf-8", errors="replace")
+        if status == 0:
+            files = media_files(folder)
+            if any(0 < path.stat().st_size <= MAX_BYTES for path in files):
+                return
+            for path in files:
+                path.unlink()
+        elif "requested format is not available" not in output.lower():
+            raise DownloadError(youtube_error(output))
+    raise DownloadError(youtube_error(output))
 
 
 async def extract_audio(files, folder):
@@ -101,6 +154,9 @@ async def extract_audio(files, folder):
 
 
 async def download_web(platform, link, folder, cookie_file):
+    if platform == "youtube":
+        await download_youtube(link, folder)
+        return
     cookie_args = []
     if cookie_file:
         # yt-dlp can write back to the cookie jar. Give each request its own copy.
