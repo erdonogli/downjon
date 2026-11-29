@@ -10,7 +10,7 @@ PLATFORMS = "\n• YouTube\n• Instagram\n• TikTok\n• Pinterest\n\n<i>@down
 
 EN = {
     "welcome": "<b>Hi! This is a bot for downloading videos/photos/audio from popular social networks.</b>\n\n"
-               "<b>How to use it:</b>\n1. Log into one of the social networks.\n"
+               "<b>How to use it:</b>\n1. Open one of the social networks.\n"
                "2. Choose an interesting video/photo.\n3. Click the \"Copy link\" button.\n"
                "4. Send the link to the bot and get the downloaded file!\n\n"
                "🔗 <b>The bot can download from:</b>",
@@ -19,7 +19,7 @@ EN = {
     "restricted": "This Downjon bot is restricted to approved users.",
     "downloading": "Downloading…",
     "no_media": "No media was found. Check whether the post is still available and whether it requires sign-in.",
-    "instagram_sign_in": "Instagram requires a valid sign-in on the bot server for this post.",
+    "instagram_sign_in": "Instagram didn’t make this post available for public download right now.",
     "skipped": "Skipped {count} empty or oversized file(s). Telegram allows up to 50 MB per file.",
     "timeout": "The download timed out. Try again in a moment.",
     "failed": "Downjon couldn’t finish this request. Try again in a moment.",
@@ -47,7 +47,7 @@ UZ = {
     "restricted": "Bu botdan faqat ruxsat berilgan foydalanuvchilar foydalanishi mumkin.",
     "downloading": "Yuklanmoqda…",
     "no_media": "Media topilmadi. Post hali mavjudligini va tizimga kirish kerakligini tekshiring.",
-    "instagram_sign_in": "Bu post uchun bot serveri Instagram hisobiga kirishi kerak.",
+    "instagram_sign_in": "Instagram hozir bu postni ochiq yuklab olishga ruxsat bermayapti.",
     "skipped": "{count} ta bo‘sh yoki katta fayl o‘tkazib yuborildi. Telegram har bir fayl uchun 50 MB gacha ruxsat beradi.",
     "timeout": "Yuklash vaqti tugadi. Birozdan so‘ng qayta urinib ko‘ring.",
     "failed": "So‘rov bajarilmadi. Birozdan so‘ng qayta urinib ko‘ring.",
@@ -75,7 +75,7 @@ RU = {
     "restricted": "Этот бот доступен только пользователям из списка доступа.",
     "downloading": "Скачиваю…",
     "no_media": "Медиа не найдено. Проверьте, доступна ли публикация и требуется ли вход в аккаунт.",
-    "instagram_sign_in": "Для этой публикации нужен действующий вход в Instagram на сервере бота.",
+    "instagram_sign_in": "Instagram сейчас не позволяет скачать эту публикацию без входа.",
     "skipped": "Пропущено пустых или слишком больших файлов: {count}. Лимит Telegram — 50 МБ на файл.",
     "timeout": "Истекло время ожидания загрузки. Попробуйте немного позже.",
     "failed": "Не удалось выполнить запрос. Попробуйте немного позже.",

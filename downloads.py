@@ -160,6 +160,13 @@ async def download_web(platform, link, folder, cookie_file):
     if platform == "youtube":
         await download_youtube(link, folder)
         return
+    if platform == "instagram":
+        post = re.fullmatch(r"/(?:p|reels?|tv)/([\w-]+)/?", urlsplit(link).path, re.ASCII)
+        if post:
+            worker = Path(__file__).with_name("instagram_public.py")
+            await run_command(sys.executable, str(worker), post[1], str(folder))
+            if media_files(folder):
+                return
     cookie_args = []
     if cookie_file:
         # yt-dlp can write back to the cookie jar. Give each request its own copy.

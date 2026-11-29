@@ -14,6 +14,8 @@ Choose Uzbek, Russian, or English from `/start` or `/language`. Downjon remember
 
 Instagram links with a profile prefix, such as `instagram.com/username/p/POST_ID/`, work alongside standard post links. Photo and video carousels are sent as Telegram albums when the file types and sizes allow it.
 
+Users can send publicly accessible Instagram, TikTok, and YouTube links without signing in to the bot or sharing credentials. Downjon tries an anonymous extractor first for standard Instagram posts and Reels. Content that a platform restricts or blocks from the hosting network may still be unavailable.
+
 ## Start Downjon on Windows
 
 1. Open [@BotFather](https://t.me/BotFather), send `/newbot` and choose **Downjon** as the display name. Use `downjonrobot` if available so the username matches the welcome message and captions. Keep the token for the next step.
