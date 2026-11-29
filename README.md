@@ -28,7 +28,7 @@ Users can send publicly accessible Instagram, TikTok, and YouTube links without 
    notepad .env
    ```
 
-3. Save the bot token as `BOT_TOKEN` in `.env`. Optionally set `ALLOWED_USER_IDS` to a comma-separated list of numeric Telegram user IDs.
+3. Save the bot token as `BOT_TOKEN` in `.env`. Everyone can request public downloads. If you configure platform cookies, use `ALLOWED_USER_IDS` to specify which numeric Telegram user IDs can use those cookies in private chats.
 4. Run `.\.venv\Scripts\python.exe bot.py` and keep the process running. Open your bot in Telegram, send `/start`, then paste a link.
 
 For YouTube, have [Deno](https://docs.deno.com/runtime/getting_started/installation/) or Node.js 22+ on PATH so yt-dlp can run YouTube’s JavaScript challenges. Install [FFmpeg](https://ffmpeg.org/download.html) on PATH to let yt-dlp merge higher-quality video and audio streams. [yt-dlp setup guide](https://github.com/yt-dlp/yt-dlp#dependencies)

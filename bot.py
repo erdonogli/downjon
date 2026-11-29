@@ -113,10 +113,6 @@ async def download_message(update, context, *, audio=False, explicit=False):
     private = update.effective_chat.type == "private"
     if not private and update.effective_user and update.effective_user.is_bot:
         return
-    if private and settings["allowed_users"] and update.effective_user.id not in settings["allowed_users"]:
-        await message.reply_text(dialog(update, context)["restricted"])
-        return
-
     links = [match.rstrip(".,!?)];") for match in LINK_PATTERN.findall(message.text or message.caption or "")]
     links.extend(
         entity.url for entity in (*message.entities, *message.caption_entities)
@@ -138,7 +134,9 @@ async def download_message(update, context, *, audio=False, explicit=False):
                 if platform == "telegram":
                     await download_telegram(settings.get("story_client"), link, folder)
                 else:
-                    cookies = settings["cookies"].get(platform) if private else None
+                    cookies = None
+                    if private and update.effective_user and update.effective_user.id in settings["allowed_users"]:
+                        cookies = settings["cookies"].get(platform)
                     await download_web(platform, link, folder, cookies)
                 files = media_files(folder)
                 if not files:
