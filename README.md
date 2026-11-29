@@ -1,1 +1,45 @@
-# downjon
+# Downjon
+
+Downjon is a Telegram bot that takes one media link per message and sends its photos or videos back to you.
+
+| Platform | Supported links |
+| --- | --- |
+| Instagram | Posts, carousels, Reels and individual Stories |
+| TikTok | Videos, photo slideshows, shared short links and Stories |
+| YouTube | Videos and Shorts |
+| Pinterest | Photo and video Pins, including `pin.it` links |
+| Telegram | Public Stories that allow forwarding, using a link such as `https://t.me/username/s/123` |
+
+## Start Downjon on Windows
+
+1. Open [@BotFather](https://t.me/BotFather), send `/newbot` and choose **Downjon** as the display name. Use `downjonrobot` if available so the username matches the welcome message and captions. Keep the token for the next step.
+2. With Python 3.11 or newer installed, run these commands in PowerShell from this folder.
+
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   Copy-Item .env.example .env
+   notepad .env
+   ```
+
+3. Save the bot token as `BOT_TOKEN` in `.env`. Optionally set `ALLOWED_USER_IDS` to a comma-separated list of numeric Telegram user IDs.
+4. Run `.\.venv\Scripts\python.exe bot.py` and keep the process running. Open your bot in Telegram, send `/start`, then paste a link.
+
+For YouTube, have [Deno](https://docs.deno.com/runtime/getting_started/installation/) or Node.js 22+ on PATH so yt-dlp can run YouTube’s JavaScript challenges. Install [FFmpeg](https://ffmpeg.org/download.html) on PATH to let yt-dlp merge higher-quality video and audio streams. [yt-dlp setup guide](https://github.com/yt-dlp/yt-dlp#dependencies)
+
+With FFmpeg installed, send `/audio <link>` to extract an MP3 from a supported video.
+
+## Enable Stories
+
+- **Instagram and TikTok** may require a signed-in session. Point `INSTAGRAM_COOKIES` or `TIKTOK_COOKIES` to an exported Netscape-format cookie file for that platform. Set `ALLOWED_USER_IDS` to users you trust with media your account can see. For TikTok's active stories, you can also send `https://www.tiktok.com/@username/stories`. [gallery-dl documentation](https://github.com/mikf/gallery-dl)
+- **Telegram** requires a user session for story retrieval. Get an API ID and hash from [my.telegram.org](https://my.telegram.org), add them to `.env` as `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`, and run `.\.venv\Scripts\python.exe login_stories.py` locally. Sign in when prompted, copy the printed `TELEGRAM_SESSION` line into `.env`, and restart Downjon. Keep the session string, bot token and cookie files private. [Telegram story API](https://core.telegram.org/method/stories.getStoriesByID)
+
+Downjon processes up to 20 files per link. The hosted Telegram Bot API allows up to 50 MB per upload. An expired story, a platform sign-in requirement, or a change to a platform’s site can prevent a download. Download media you own or have permission to save. [Telegram Bot API limits](https://core.telegram.org/bots/faq#handling-media)
+
+## Admin broadcasts
+
+1. Set `ADMIN_USER_IDS` in `.env` to the numeric Telegram IDs of your admins, separated by commas, and restart Downjon.
+2. In a private chat with Downjon, send `/admkai123`. The command is hidden from the public welcome and help messages.
+3. Send a text message, photo, or video with an optional caption. Choose **Users**, **Groups**, or **Users and groups**, review the recipient count, and tap **Send now**. Downjon reports the delivery totals when the broadcast finishes.
+
+Downjon keeps its recipient list in `downjon.sqlite3`. Users join the list by messaging the bot. Groups join when the bot receives a membership update or a group message. For a group that already had Downjon before this update, send `/start@downjonrobot` in that group so the bot sees it.

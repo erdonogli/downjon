@@ -1,0 +1,5 @@
+python-telegram-bot>=22,<23
+python-dotenv>=1,<2
+yt-dlp[default]
+gallery-dl>=1.32,<2
+Telethon>=1.40,<2
