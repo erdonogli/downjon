@@ -20,6 +20,15 @@ class Audience:
         self.path = path
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS chats (id INTEGER PRIMARY KEY, kind TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS languages (id INTEGER PRIMARY KEY, code TEXT NOT NULL)")
+
+    def language(self, user_id, code=None):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            if code is not None:
+                db.execute("INSERT OR REPLACE INTO languages VALUES (?, ?)", (user_id, code))
+                return code
+            row = db.execute("SELECT code FROM languages WHERE id = ?", (user_id,)).fetchone()
+            return row[0] if row else None
 
     def update(self, chat_id, kind=None):
         with closing(sqlite3.connect(self.path)) as db, db:

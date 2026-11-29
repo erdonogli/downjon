@@ -2,6 +2,8 @@
 
 Downjon is a Telegram bot that takes one media link per message and sends its photos or videos back to you.
 
+Choose Uzbek, Russian, or English from `/start` or `/language`. Downjon remembers the choice across restarts.
+
 | Platform | Supported links |
 | --- | --- |
 | Instagram | Posts, carousels, Reels and individual Stories |
@@ -9,6 +11,8 @@ Downjon is a Telegram bot that takes one media link per message and sends its ph
 | YouTube | Videos and Shorts |
 | Pinterest | Photo and video Pins, including `pin.it` links |
 | Telegram | Public Stories that allow forwarding, using a link such as `https://t.me/username/s/123` |
+
+Instagram links with a profile prefix, such as `instagram.com/username/p/POST_ID/`, work alongside standard post links. Photo and video carousels are sent as Telegram albums when the file types and sizes allow it.
 
 ## Start Downjon on Windows
 

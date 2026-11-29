@@ -6,43 +6,32 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from dotenv import load_dotenv
+from telegram import InputMediaPhoto, InputMediaVideo
 from telegram.error import BadRequest
-from telegram.ext import Application, CommandHandler, MessageHandler, filters
+from telegram.ext import Application, CallbackQueryHandler, CommandHandler, MessageHandler, filters
 
 from admin import register_admin
 from downloads import (
     AUDIO_EXTENSIONS, MAX_BYTES, DownloadError, download_telegram, download_web,
     extract_audio, media_files, parse_link,
 )
+from languages import LANGUAGE_MENU, PLATFORMS, change_language, dialog, language_command
 
 
-HELP = (
-    "Send Downjon a link to an Instagram post, Reel or Story, a TikTok video, "
-    "photo post or Story, a YouTube video or Short, a Pinterest Pin, or a public Telegram Story. "
-    "Use /audio followed by a link to get an MP3."
-)
-HANDLE = "@downjonrobot"
-WELCOME = (
-    "<b>Hi! This is a bot for downloading videos/photos/audio from popular social networks.</b>\n\n"
-    "<b>How to use it:</b>\n"
-    "1. Log into one of the social networks.\n"
-    "2. Choose an interesting video/photo.\n"
-    '3. Click the "Copy link" button.\n'
-    "4. Send the link to the bot and get the downloaded file!\n\n"
-    "🔗 <b>The bot can download from:</b>\n"
-    "• YouTube\n• Instagram\n• TikTok\n• Pinterest\n\n"
-    f"<i>{HANDLE}</i>"
-)
+CAPTION = "<i>@downjonrobot .</i>"
+TELEGRAM_PHOTOS = {".jpg", ".jpeg", ".png"}
 LINK_PATTERN = re.compile(r"https://[^\s<>]+", re.IGNORECASE)
 logger = logging.getLogger(__name__)
 
 
 async def help_command(update, context):
-    await update.effective_message.reply_text(HELP)
+    await update.effective_message.reply_text(dialog(update, context)["help"], reply_markup=LANGUAGE_MENU)
 
 
 async def start_command(update, context):
-    await update.effective_message.reply_text(WELCOME, parse_mode="HTML")
+    await update.effective_message.reply_text(
+        dialog(update, context)["welcome"] + PLATFORMS, parse_mode="HTML", reply_markup=LANGUAGE_MENU
+    )
 
 
 async def audio_command(update, context):
@@ -51,8 +40,8 @@ async def audio_command(update, context):
 
 async def send_file(message, path):
     size = path.stat().st_size
-    options = {"caption": f"<i>{HANDLE} .</i>", "parse_mode": "HTML", "write_timeout": 120}
-    if path.suffix.lower() in {".jpg", ".jpeg", ".png"} and size <= 10_000_000:
+    options = {"caption": CAPTION, "parse_mode": "HTML", "write_timeout": 120}
+    if path.suffix.lower() in TELEGRAM_PHOTOS and size <= 10_000_000:
         try:
             await message.reply_photo(path, **options)
             return
@@ -73,11 +62,50 @@ async def send_file(message, path):
     await message.reply_document(path, **options)
 
 
+async def send_files(message, files):
+    album = []
+    album_bytes = 0
+
+    async def flush():
+        if len(album) > 1:
+            items = [
+                media_type(path, caption=CAPTION, parse_mode="HTML")
+                for path, media_type in album
+            ]
+            try:
+                await message.reply_media_group(items, write_timeout=120)
+                return
+            except BadRequest:
+                pass
+        for path, _ in album:
+            await send_file(message, path)
+
+    for path in files:
+        size = path.stat().st_size
+        suffix = path.suffix.lower()
+        media_type = None
+        if suffix in TELEGRAM_PHOTOS and size <= 10_000_000:
+            media_type = InputMediaPhoto
+        elif suffix == ".mp4":
+            media_type = InputMediaVideo
+        if not media_type or len(album) == 10 or album_bytes + size > MAX_BYTES:
+            await flush()
+            album.clear()
+            album_bytes = 0
+        if media_type:
+            album.append((path, media_type))
+            album_bytes += size
+        else:
+            await send_file(message, path)
+    await flush()
+
+
 async def download_message(update, context, *, audio=False):
     message = update.effective_message
     settings = context.bot_data
+    copy = dialog(update, context)
     if settings["allowed_users"] and update.effective_user.id not in settings["allowed_users"]:
-        await message.reply_text("This Downjon bot is restricted to approved users.")
+        await message.reply_text(copy["restricted"])
         return
 
     links = [match.rstrip(".,!?)];") for match in LINK_PATTERN.findall(message.text)]
@@ -86,10 +114,10 @@ async def download_message(update, context, *, audio=False):
     )
     supported = list(dict.fromkeys(parsed for link in links if (parsed := parse_link(link))))
     if len(supported) != 1:
-        await message.reply_text("Send one supported link at a time." if supported else HELP)
+        await message.reply_text(copy["one_link" if supported else "help"])
         return
     platform, link = supported[0]
-    await message.reply_text("Downloading…")
+    await message.reply_text(copy["downloading"])
     try:
         with TemporaryDirectory(prefix="downjon-") as directory:
             folder = Path(directory)
@@ -100,27 +128,21 @@ async def download_message(update, context, *, audio=False):
                     await download_web(platform, link, folder, settings["cookies"].get(platform))
                 files = media_files(folder)
                 if not files:
-                    raise DownloadError(
-                        "No media could be downloaded. The link may have expired, require sign-in, "
-                        "or exceed Telegram’s 50 MB upload limit."
-                    )
+                    raise DownloadError("no_media")
                 if audio:
                     files = await extract_audio(files, folder)
-            skipped = 0
-            for path in files:
-                if 0 < path.stat().st_size <= MAX_BYTES:
-                    await send_file(message, path)
-                else:
-                    skipped += 1
+            eligible = [path for path in files if 0 < path.stat().st_size <= MAX_BYTES]
+            await send_files(message, eligible)
+            skipped = len(files) - len(eligible)
             if skipped:
-                await message.reply_text(f"Skipped {skipped} empty or oversized file(s).")
+                await message.reply_text(copy["skipped"].format(count=skipped))
     except DownloadError as error:
-        await message.reply_text(str(error))
+        await message.reply_text(copy[str(error)])
     except TimeoutError:
-        await message.reply_text("The download timed out. Try again in a moment.")
+        await message.reply_text(copy["timeout"])
     except Exception as error:
         logger.warning("%s request failed (%s)", platform, type(error).__name__)
-        await message.reply_text("Downjon couldn’t finish this request. Try again in a moment.")
+        await message.reply_text(copy["failed"])
 
 
 def main():
@@ -178,6 +200,8 @@ def main():
     private = filters.ChatType.PRIVATE
     application.add_handler(CommandHandler("start", start_command, filters=private))
     application.add_handler(CommandHandler("help", help_command, filters=private))
+    application.add_handler(CommandHandler("language", language_command, filters=private))
+    application.add_handler(CallbackQueryHandler(change_language, pattern=r"^lang:(?:uz|ru|en)$"))
     application.add_handler(CommandHandler("audio", audio_command, filters=private))
     application.add_handler(MessageHandler(private & filters.TEXT & ~filters.COMMAND, download_message))
     application.run_polling(allowed_updates=["message", "my_chat_member", "callback_query"])
