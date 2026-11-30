@@ -6,8 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from dotenv import load_dotenv
-from telegram import InputMediaPhoto, InputMediaVideo
-from telegram.error import BadRequest
+from telegram import InputMediaAudio, InputMediaDocument, InputMediaPhoto, InputMediaVideo, ReplyParameters
+from telegram.error import BadRequest, TelegramError
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, MessageHandler, filters
 
 from admin import is_admin, register_admin
@@ -49,9 +49,12 @@ async def download_command(update, context):
     await download_message(update, context, explicit=True)
 
 
-async def send_file(message, path):
+async def send_file(message, path, *, reply_parameters=None):
     size = path.stat().st_size
-    options = {"caption": CAPTION, "parse_mode": "HTML", "write_timeout": 120}
+    options = {
+        "caption": CAPTION, "parse_mode": "HTML", "write_timeout": 120,
+        "reply_parameters": reply_parameters,
+    }
     if path.suffix.lower() in TELEGRAM_PHOTOS and size <= 10_000_000:
         try:
             await message.reply_photo(path, **options)
@@ -73,9 +76,10 @@ async def send_file(message, path):
     await message.reply_document(path, **options)
 
 
-async def send_files(message, files):
+async def send_files(message, files, *, reply_parameters=None):
     album = []
     album_bytes = 0
+    album_kind = None
 
     async def flush():
         if len(album) > 1:
@@ -84,30 +88,33 @@ async def send_files(message, files):
                 for path, media_type in album
             ]
             try:
-                await message.reply_media_group(items, write_timeout=120)
+                await message.reply_media_group(
+                    items, write_timeout=120, reply_parameters=reply_parameters
+                )
                 return
             except BadRequest:
                 pass
         for path, _ in album:
-            await send_file(message, path)
+            await send_file(message, path, reply_parameters=reply_parameters)
 
     for path in files:
         size = path.stat().st_size
         suffix = path.suffix.lower()
-        media_type = None
         if suffix in TELEGRAM_PHOTOS and size <= 10_000_000:
-            media_type = InputMediaPhoto
+            media_type, kind = InputMediaPhoto, "visual"
         elif suffix == ".mp4":
-            media_type = InputMediaVideo
-        if not media_type or len(album) == 10 or album_bytes + size > MAX_BYTES:
+            media_type, kind = InputMediaVideo, "visual"
+        elif suffix in AUDIO_EXTENSIONS:
+            media_type, kind = InputMediaAudio, "audio"
+        else:
+            media_type, kind = InputMediaDocument, "document"
+        if album and (kind != album_kind or len(album) == 10 or album_bytes + size > MAX_BYTES):
             await flush()
             album.clear()
             album_bytes = 0
-        if media_type:
-            album.append((path, media_type))
-            album_bytes += size
-        else:
-            await send_file(message, path)
+        album.append((path, media_type))
+        album_bytes += size
+        album_kind = kind
     await flush()
 
 
@@ -132,7 +139,10 @@ async def download_message(update, context, *, audio=False, explicit=False):
     if not await require_membership(update, context, copy):
         return
     platform, link = supported[0]
-    await message.reply_text(copy["downloading"])
+    status_message = await message.reply_text(copy["downloading"])
+    reply_parameters = None if private else ReplyParameters(
+        message_id=message.message_id, allow_sending_without_reply=True
+    )
     try:
         with TemporaryDirectory(prefix="downjon-") as directory:
             folder = Path(directory)
@@ -148,7 +158,7 @@ async def download_message(update, context, *, audio=False, explicit=False):
                 if audio:
                     files = await extract_audio(files, folder)
             eligible = [path for path in files if 0 < path.stat().st_size <= MAX_BYTES]
-            await send_files(message, eligible)
+            await send_files(message, eligible, reply_parameters=reply_parameters)
             skipped = len(files) - len(eligible)
             if skipped:
                 await message.reply_text(copy["skipped"].format(count=skipped))
@@ -159,6 +169,11 @@ async def download_message(update, context, *, audio=False, explicit=False):
     except Exception as error:
         logger.warning("%s request failed (%s)", platform, type(error).__name__)
         await message.reply_text(copy["failed"])
+    finally:
+        try:
+            await status_message.delete()
+        except TelegramError as error:
+            logger.debug("Couldn’t delete download status (%s)", type(error).__name__)
 
 
 def main():
